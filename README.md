@@ -117,7 +117,7 @@ on. The console shows the IP address after boot.
 ### 6. After setup
 
 - [ ] Reserve a fixed IP for the Pi in the router (on Wi-Fi: for the Wi-Fi MAC)
-- [ ] Set up automatic backups (**Settings → System → Backups**) and keep a copy off the Pi
+- [ ] Set up automatic backups and keep a copy off the Pi – see [Backups to Nextcloud](#8-backups-to-nextcloud)
 - [ ] Install the **AdGuard Home** add-on, point the router's DNS at the Pi (check whether the E5785 allows it –
       otherwise set DNS on the clients)
 - [ ] Later: move to a USB SSD, connect the Pi by cable
@@ -162,6 +162,34 @@ local address as **Internal URL** with the home Wi-Fi under **SSIDs**.
 - [ ] Leave **Funnel** off and open no ports in the router – both would expose HA to the internet
 - [ ] Lost phone: remove it in the admin console and delete its token in HA under **Profile → Security**
 - Push notifications go through the HA relay and Apple – keep their texts free of sensitive details.
+
+### 8. Backups to Nextcloud
+
+Daily backups, kept on the Pi (fast restore after a bad update) and on a Nextcloud via WebDAV (survives a dead SD
+card). Proton Drive does not work: no HA integration, no WebDAV.
+
+**Nextcloud:**
+
+1. Create a backup folder, e.g. `HA-Backups`.
+2. **Personal settings → Security → Devices & sessions:** create an app password named `Home Assistant`.
+3. WebDAV URL: **Files → Files settings → WebDAV**, e.g. `https://<nextcloud>/remote.php/dav/files/<username>/`.
+
+**Home Assistant:**
+
+1. **Settings → Devices & services → Add integration → WebDAV:**
+   - **URL:** the WebDAV URL from above
+   - **Username / Password:** Nextcloud username and the app password
+   - **Backup path:** `/<backup-folder>`, e.g. `/HA-Backups`
+2. **Settings → System → Backups → Settings** (`/config/backup/settings`):
+   - **Schedule:** daily, time: system optimum
+   - **Retention:** custom, 7 backups
+   - **Locations:** this system **and** WebDAV
+   - **Backup before updates:** on
+   - **Encryption key:** download it and store it in the password manager – without it the Nextcloud copy cannot
+     be restored.
+3. Test: **Backup now → Automatic backup**, then check that a `.tar` file shows up in the Nextcloud folder.
+
+Moving the Nextcloud later: only the URL in the WebDAV integration changes.
 
 ## Known pitfalls
 
