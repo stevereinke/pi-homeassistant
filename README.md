@@ -243,7 +243,7 @@ Until fiber, an old FRITZ!Box 7490 gets internet from the E5785 via Wi-Fi and pr
 4. **WLAN → Wireless network:** the final Wi-Fi name and password (reuse them on the fiber router, then Wi-Fi devices
    reconnect by themselves). **Security:** WPA2 + WPA3, active Wi-Fi devices may communicate with each other: on,
    AVM Stick & Surf: off.
-5. No guest Wi-Fi in this mode (only guest LAN on LAN 4).
+5. No guest Wi-Fi in this mode (only guest LAN on LAN 4) – see the fiber checklist.
 
 **Moving the Pi:**
 
@@ -286,6 +286,20 @@ from the IKEA app are not imported, and IKEA stopped developing the gateway (sup
    label underneath (not the HomeKit code).
 3. Identify each lamp/plug: open the device, toggle it, see which one reacts. Rename it `<Room> <Light>` and assign
    an area; let HA update the entity IDs.
+
+## When switching to fiber
+
+Telekom fiber, 300 Mbit/s. The fiber outlet needs a fiber modem (ONT) – the 7490 has none. Options: Telekom fiber
+modem + 7490 on **LAN 1** (**Internet → Existing access via LAN**; the 7490 is near its limit at 300 Mbit/s and barely
+gets updates), or a FRITZ!Box with built-in fiber modem (e.g. 5530/5590 Fiber). Avoid routers that cannot hand out a
+custom DNS (Telekom Speedports usually cannot).
+
+- [ ] New router: same Wi-Fi name and password as the 7490.
+- [ ] Reserve the Pi's fixed IP again; set the Pi as **Local DNS server**, restart the router.
+- [ ] If the Pi's IP changed: **restart the AdGuard add-on**, update `[/fritz.box/]…` and the private reverse DNS
+      server in AdGuard to the new router IP, update the HA app's internal URL.
+- [ ] Set up a guest Wi-Fi (**WLAN → Guest access**) – not available while a FRITZ!Box gets its internet via Wi-Fi.
+- [ ] Decide on Tailscale DNS: keep it for ad blocking on the road, or turn off **Override DNS servers**.
 
 ## Known pitfalls
 
