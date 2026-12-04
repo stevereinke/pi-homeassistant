@@ -265,6 +265,28 @@ Until fiber, an old FRITZ!Box 7490 gets internet from the E5785 via Wi-Fi and pr
    `dig +short doubleclick.net` returns `0.0.0.0`.
 4. AdGuard entries for local names – see step 9.
 
+
+### 11. IKEA lights via the TRÅDFRI gateway
+
+The existing IKEA devices (lamps, plugs, remotes) are Zigbee and paired to an old TRÅDFRI gateway. For now HA uses the
+gateway; a Zigbee stick (Home Assistant Connect ZBT-2 + USB extension cable, ZHA) replaces it later.
+
+| Option                       | Decision | Why                                                                                                     |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------------------------------- |
+| TRÅDFRI gateway              | for now  | Costs nothing. Lamps and plugs work in HA; remotes keep switching their lamps directly via Zigbee.      |
+| Zigbee stick (ZBT-2, ZHA)    | later    | Remotes deliver button presses to HA, no discontinued hub. Every device has to be re-paired once.       |
+| DIRIGERA                     | no       | Another hub to buy; the stick does the same without one.                                                |
+
+Limits of the gateway: remotes, shortcut buttons and motion sensors only report their battery in HA (no events), groups
+from the IKEA app are not imported, and IKEA stopped developing the gateway (support promised until June 2026).
+
+1. Gateway by LAN cable to the FRITZ!Box (100 Mbit/s port, enough). Fixed IP and a readable name in the FRITZ!Box.
+2. HA: **Settings → Devices & services → Add integration → IKEA TRÅDFRI** (not *HomeKit Device* – that would lock the
+   gateway to HA and block Apple Home). **Host:** the gateway's IP, **Security code:** the 16-character code on the
+   label underneath (not the HomeKit code).
+3. Identify each lamp/plug: open the device, toggle it, see which one reacts. Rename it `<Room> <Light>` and assign
+   an area; let HA update the entity IDs.
+
 ## Known pitfalls
 
 - **DNS outage on restart:** With AdGuard on the Pi, its clients have no DNS during HA updates/restarts. Tailscale
