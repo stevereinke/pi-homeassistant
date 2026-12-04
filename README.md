@@ -14,6 +14,7 @@ First done on 2026-12-04 with Home Assistant OS 18.5.
 | Nextcloud         | Not on this Pi, on a separate device       | No official add-on, bloats HA backups, exposing it to the internet would expose the smart home device, competes for resources.            |
 | Storage           | 32 GB microSD (for now)                    | Fine to start with. Move to a USB SSD later, since SD cards wear out under constant writes. Migrate via HA backup.                         |
 | Network           | Wi-Fi                                      | The current Telekom LTE router (Huawei E5785) has no LAN port. Wired is better later, since AdGuard provides DNS for the whole network.    |
+| Remote access     | Tailscale add-on                           | No open ports, free, encrypted, works behind any router (LTE now, fiber later). Nabu Casa would cost money; port forwarding would expose HA directly. |
 
 ### Changing your mind later
 
@@ -120,6 +121,47 @@ on. The console shows the IP address after boot.
 - [ ] Install the **AdGuard Home** add-on, point the router's DNS at the Pi (check whether the E5785 allows it –
       otherwise set DNS on the clients)
 - [ ] Later: move to a USB SSD, connect the Pi by cable
+
+### 7. Remote access with Tailscale
+
+No port forwarding: Home Assistant is reachable from outside only through the Tailscale network (tailnet),
+encrypted with WireGuard.
+
+**Pi:**
+
+1. Install the **Tailscale** add-on (**Settings → Add-ons → Add-on store**), start it, open the web UI and log in.
+2. In the [admin console](https://login.tailscale.com/admin/machines) the Pi shows up under **Machines** with a
+   `100.x.y.z` IP.
+3. On the Pi's row: **⋯ → Disable key expiry**. Otherwise the key expires after about 180 days and the headless Pi
+   drops out of the tailnet – with no way to renew it remotely.
+
+**iPhone:**
+
+1. Install **Tailscale** from the App Store, log in with the same account, allow the VPN configuration.
+2. Test: Wi-Fi off, open `http://100.x.y.z:8123` in Safari → HA login appears.
+3. Tailscale app → **Settings → VPN On Demand** on, so the tunnel comes up automatically.
+4. Keep key expiry **on** for the iPhone: re-login every ~180 days takes two taps, and a lost phone drops out of the
+   tailnet by itself.
+
+**Home Assistant app** (Companion App, App Store):
+
+1. **Settings → Companion App → (server) → External URL:** `http://100.x.y.z:8123`
+2. iPhone **Settings → Home Assistant → Location: Never** – the app is only used to control HA, no presence
+   automations.
+
+Without location the app cannot detect the home Wi-Fi and always uses the Tailscale address. That works at home too
+(Tailscale connects directly within the LAN). For presence automations later: set location to **Always** and add the
+local address as **Internal URL** with the home Wi-Fi under **SSIDs**.
+
+**Security:**
+
+- [ ] 2FA on the account used to log in to Tailscale – whoever has it gets into the tailnet
+- [ ] MFA in HA (**Profile → Security → Multi-factor authentication → Authenticator app**). HA has no recovery
+      codes – store the TOTP secret (text key below the QR code) in a password manager, e.g. as the 2FA field of the
+      HA login in Proton Pass. Secure the password manager account itself with 2FA.
+- [ ] Leave **Funnel** off and open no ports in the router – both would expose HA to the internet
+- [ ] Lost phone: remove it in the admin console and delete its token in HA under **Profile → Security**
+- Push notifications go through the HA relay and Apple – keep their texts free of sensitive details.
 
 ## Known pitfalls
 
