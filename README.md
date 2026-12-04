@@ -13,8 +13,9 @@ First done on 2026-12-04 with Home Assistant OS 18.5.
 | Ad blocker        | AdGuard Home add-on instead of Pi-hole     | The official Pi-hole add-on was discontinued. AdGuard Home does the same job and is updated and backed up through Home Assistant.         |
 | Nextcloud         | Not on this Pi, on a separate device       | No official add-on, bloats HA backups, exposing it to the internet would expose the smart home device, competes for resources.            |
 | Storage           | 32 GB microSD (for now)                    | Fine to start with. Move to a USB SSD later, since SD cards wear out under constant writes. Migrate via HA backup.                         |
-| Network           | Wi-Fi                                      | The current Telekom LTE router (Huawei E5785) has no LAN port. Wired is better later, since AdGuard provides DNS for the whole network.    |
+| Network           | FRITZ!Box 7490 behind the LTE router, Pi wired | The Telekom LTE router (Huawei E5785, temporary until fiber) has no LAN port and cannot hand out a custom DNS. The old 7490 gets internet from it via Wi-Fi and provides the home network: LAN ports, DNS setting, final Wi-Fi name. |
 | Remote access     | Tailscale add-on                           | No open ports, free, encrypted, works behind any router (LTE now, fiber later). Nabu Casa would cost money; port forwarding would expose HA directly. |
+| DNS for AdGuard   | FRITZ!Box hands out the Pi as DNS + Tailscale DNS | Every home device shows up by name in AdGuard and can get its own rules. Tailscale DNS adds ad blocking on the road. Rejected: AdGuard as upstream of the FRITZ!Box (all queries appear as the FRITZ!Box), AdGuard as DHCP server (Pi down = no DHCP). |
 
 ### Changing your mind later
 
@@ -116,11 +117,12 @@ on. The console shows the IP address after boot.
 
 ### 6. After setup
 
-- [ ] Reserve a fixed IP for the Pi in the router (on Wi-Fi: for the Wi-Fi MAC)
+- [ ] Reserve a fixed IP for the Pi in the router.
+      Huawei E5785: `http://192.168.8.1/#/dhcp` → **Bind IP and MAC address**, use the Pi's current IP.
+      FRITZ!Box: see [step 10](#10-interim-network-fritzbox-behind-the-lte-router).
 - [ ] Set up automatic backups and keep a copy off the Pi – see [Backups to Nextcloud](#8-backups-to-nextcloud)
-- [ ] Install the **AdGuard Home** add-on, point the router's DNS at the Pi (check whether the E5785 allows it –
-      otherwise set DNS on the clients)
-- [ ] Later: move to a USB SSD, connect the Pi by cable
+- [ ] Install the **AdGuard Home** add-on – see [Ad blocking with AdGuard Home](#9-ad-blocking-with-adguard-home)
+- [ ] Later: move to a USB SSD
 
 ### 7. Remote access with Tailscale
 
@@ -191,10 +193,85 @@ card). Proton Drive does not work: no HA integration, no WebDAV.
 
 Moving the Nextcloud later: only the URL in the WebDAV integration changes.
 
+### 9. Ad blocking with AdGuard Home
+
+**Add-on:**
+
+1. **Settings → Add-ons → Add-on store → AdGuard Home → Install.**
+2. **Info** tab: enable **Start on boot**, **Watchdog** (restarts AdGuard if it crashes – without DNS nothing loads),
+   **Auto update** and **Show in sidebar**, then **Start**. No setup wizard; the dashboard opens from the sidebar.
+3. Test from a machine on the LAN:
+
+   ```bash
+   dig +short @<IP> example.com       # normal IPs
+   dig +short @<IP> doubleclick.net   # 0.0.0.0 = blocked
+   ```
+
+**Making devices use it:**
+
+- **At home:** the FRITZ!Box hands out the Pi as DNS server – see [step 10](#10-interim-network-fritzbox-behind-the-lte-router).
+  (The Huawei E5785 alone cannot: its DHCP page only has LAN IP, range, lease time and IP/MAC binding.)
+- **On the road:** the tailnet hands out AdGuard as DNS to all Tailscale devices:
+
+1. [Admin console → DNS](https://login.tailscale.com/admin/dns): **MagicDNS** on.
+2. **Nameservers → Add nameserver → Custom:** the Pi's `100.x.y.z`, without "Restrict to domain".
+3. **Global nameservers → Override DNS servers:** on – otherwise devices keep using the router's/carrier's DNS.
+4. iPhone: Tailscale app → **Settings → Use Tailscale DNS** on (default).
+5. Check: browse a bit, then look at the **Query log** in the AdGuard dashboard for requests from the iPhone.
+
+If the Pi is down, Tailscale devices have no DNS: disconnect Tailscale until the Pi is back.
+
+**Local names** (`fritz.box`, `<device>.fritz.box`): AdGuard would ask the internet, where `fritz.box` is a public AVM
+host. **Settings → DNS settings:**
+
+- **Upstream DNS servers:** add a line `[/fritz.box/]192.168.188.1` (keep the existing lines).
+- **Private reverse DNS servers:** `192.168.188.1`, **Use private reverse DNS resolvers** on – the query log then shows
+  device names instead of IPs.
+
+### 10. Interim network: FRITZ!Box behind the LTE router
+
+Until fiber, an old FRITZ!Box 7490 gets internet from the E5785 via Wi-Fi and provides the home network.
+
+**FRITZ!Box:**
+
+1. Laptop by cable to the FRITZ!Box, `http://192.168.178.1`. Reset: **System → Backup → Factory settings** (the 7490
+   has no reset button). Log in with the password from the label, store a new one in the password manager.
+2. Setup wizard → **Internet: Other internet providers → Existing access via WLAN**, pick the E5785's Wi-Fi, enter its
+   password, IP settings automatic (DHCP), operating mode **router**.
+3. In this mode the FRITZ!Box moves its home network to **`192.168.188.x`** and is reachable at `http://192.168.188.1`.
+   Kept as is.
+4. **WLAN → Wireless network:** the final Wi-Fi name and password (reuse them on the fiber router, then Wi-Fi devices
+   reconnect by themselves). **Security:** WPA2 + WPA3, active Wi-Fi devices may communicate with each other: on,
+   AVM Stick & Surf: off.
+5. No guest Wi-Fi in this mode (only guest LAN on LAN 4).
+
+**Moving the Pi:**
+
+1. Make a backup, then **Settings → System → ⏻ → Shut down**, unplug once the green LED is calm.
+   Meanwhile disconnect Tailscale on the iPhone (no DNS while the Pi is off).
+2. LAN cable to the FRITZ!Box, power on, wait 3–5 minutes.
+3. **Home network → Network → Network connections → homeassistant → edit → Always assign this network device the
+   same IPv4 address.**
+4. HA: **Settings → System → Network → `wlan0`**: IPv4 and IPv6 **disabled**, so the Pi is not also on the E5785's
+   Wi-Fi. Leave `end0` (cable) alone.
+5. **Restart the AdGuard add-on.** It keeps listening on the old IP until restarted – see Known pitfalls.
+6. HA app: change or clear the **Internal URL** (step 7).
+
+**DNS for all devices:**
+
+1. **Home network → Network → Network settings → IPv4 settings → Local DNS server:** the Pi's IP.
+2. **Restart the FRITZ!Box** (**System → Backup → Restart**) – before that it kept handing out itself as DNS.
+3. Check from a client: `nmcli -f DHCP4 device show <interface> | grep domain_name_servers` shows the Pi's IP,
+   `dig +short doubleclick.net` returns `0.0.0.0`.
+4. AdGuard entries for local names – see step 9.
+
 ## Known pitfalls
 
-- **DNS outage on restart:** With AdGuard on the Pi, the network has no DNS during HA updates/restarts. Add a secondary
-  DNS in the router – then some ads occasionally slip through.
+- **DNS outage on restart:** With AdGuard on the Pi, its clients have no DNS during HA updates/restarts. Tailscale
+  devices: disconnect Tailscale briefly. Home network: wait, or temporarily clear the FRITZ!Box's local DNS server.
+- **AdGuard stops answering after the Pi's IP changed:** the add-on fixes its listen addresses at start. The next
+  "Apply" in the AdGuard settings then fails (`listen udp <old IP>:53: bind: cannot assign requested address` in the
+  add-on log) and DNS is down for the whole network. Fix: restart the add-on after every IP change.
 - **Zigbee/Thread stick:** connect it via a USB extension cable, otherwise USB 3 interferes with the radio.
 - **Text files in the CONFIG folder** need Unix line endings (LF).
 
