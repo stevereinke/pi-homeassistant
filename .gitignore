@@ -1,0 +1,4 @@
+images/
+*.img
+*.img.xz
+*.img.zst
