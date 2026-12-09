@@ -287,6 +287,62 @@ from the IKEA app are not imported, and IKEA stopped developing the gateway (sup
 3. Identify each lamp/plug: open the device, toggle it, see which one reacts. Rename it `<Room> <Light>` and assign
    an area; let HA update the entity IDs.
 
+### 12. Radiator thermostats: Shelly BLU TRV via BLU Gateway Gen3
+
+The Shelly BLU TRVs talk Bluetooth to a **Shelly BLU Gateway Gen3**, which sits on Wi-Fi. HA only talks to the
+gateway, locally through the **Shelly** integration; each TRV shows up as its own device with a climate entity
+(target/current temperature, valve position, battery).
+
+**Gateway:**
+
+1. Place the gateway centrally between the radiators (Bluetooth range, walls dampen it). It is a USB-A stick and only
+   needs power from the port, not data:
+   - **USB wall charger** (any phone charger with a USB-A port, the stick plugs straight in): most flexible placement,
+     any socket will do.
+   - **FRITZ!Box USB 2.0 port:** fine if the FRITZ!Box is central enough. Not the USB 3.0 port (interferes with
+     2.4 GHz, like Bluetooth). Moves along when the router is replaced for fiber.
+   - **Not on the Pi:** a Pi restart would cut off all TRVs, and USB 3 interferes there too.
+
+   If TRVs show a weak signal (RSSI worse than about −85 dBm) or keep going unavailable, move the gateway closer.
+2. Power the gateway. It opens a Wi-Fi `ShellyBluGatewayG3-…`; connect to it and open `http://192.168.33.1`.
+3. **Settings → WiFi:** pick the home Wi-Fi from step 10, enter the password and **turn on the Enable switch** – without
+   it nothing happens. Save and wait until the status shows connected; the gateway then appears in the FRITZ!Box. It
+   only supports 2.4 GHz. Then **Settings → Firmware:** update.
+4. Set a device password (**Settings → Authentication**) and store it in the password manager.
+5. FRITZ!Box: fixed IP and a readable name for the gateway (as in step 10).
+
+**Removing the old heads (Danfoss):**
+
+The old heads are beige Danfoss heads with "DANFOSS" on the cap. They are held by the **large metal hex nut** at the
+bottom – not by the plastic ring, the black pin or the small tab, which do nothing. No water comes out; only the head
+comes off.
+
+1. Turn the head to maximum, so it no longer presses on the valve pin.
+2. Unscrew the large hex nut counterclockwise with an open-end wrench or water pump pliers, then lift the head off.
+3. Check the valve pin: it should press in easily and spring back. If it sticks, press it a few times.
+4. Our valves have a standard M30×1.5 thread under the nut: the TRV screws on directly, **no adapter needed**. Other
+   Danfoss valves need one; Danfoss's exchange brochure tells them apart: **RAV** (1965–1978) 34 mm neck, **RAVL**
+   (1979–1986) 26 mm neck, **RA 2000** (from 1987) clamped with a hex screw or snap-on.
+
+**Thermostats:**
+
+1. The batteries come pre-installed: pull the plastic tab only when you are ready to mount and pair that TRV. Then
+   screw it onto the valve (adapter only if needed, see above). It calibrates itself (watch the display); if it shows
+   an error, recalibrate in the gateway's web UI or the Shelly app.
+2. Open the gateway's web UI via its IP and add the TRVs with **+ BLE device**. To make a TRV show up there, take off
+   its cap and press the button underneath. Only then are they paired: a mounted, calibrated TRV alone shows up
+   neither in the gateway nor under Shelly in HA. Update their firmware from the gateway afterwards.
+
+**Home Assistant:**
+
+1. **Settings → Devices & services:** the gateway usually appears under **Discovered → Shelly**. Otherwise **Add
+   integration → Shelly** with the gateway's IP and the device password.
+2. HA also offers each TRV as a **BTHome** device under Discovered (it hears their Bluetooth directly): **Ignore**
+   them – that would only give readings, not control, and duplicate every TRV.
+3. Identify each TRV by changing its target temperature in HA and watching which display reacts. Name it after the
+   radiator (e.g. `Heizung Küche`; two in one room: `Heizung links` / `Heizung rechts`), assign the area, let HA update
+   the entity IDs.
+
 ## When switching to fiber
 
 Telekom fiber, 300 Mbit/s. The fiber outlet needs a fiber modem (ONT) – the 7490 has none. Options: Telekom fiber
