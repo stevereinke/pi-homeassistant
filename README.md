@@ -340,8 +340,83 @@ comes off.
 2. HA also offers each TRV as a **BTHome** device under Discovered (it hears their Bluetooth directly): **Ignore**
    them – that would only give readings, not control, and duplicate every TRV.
 3. Identify each TRV by changing its target temperature in HA and watching which display reacts. Name it after the
-   radiator (e.g. `Heizung Küche`; two in one room: `Heizung links` / `Heizung rechts`), assign the area, let HA update
+   radiator (e.g. `Heizung Küche`; two in one room: `Heizung Wohnzimmer links` / `… rechts`), assign the area, let HA update
    the entity IDs.
+
+### 13. Heating schedule
+
+One schedule helper for all rooms, a game-night toggle and one automation that applies both. The times are edited
+with the mouse, so no YAML is needed for everyday changes; per-room temperatures live in the automation.
+
+| Option                              | Decision | Why                                                                         |
+| ----------------------------------- | -------- | --------------------------------------------------------------------------- |
+| Schedule helper + automation        | yes      | Times editable in the UI; easy to add a second schedule (e.g. bathroom).    |
+| All times as YAML in the automation | no       | Every change means editing YAML.                                            |
+| Schedules in the TRVs / Shelly app  | no       | Would fight the HA schedule.                                                |
+
+1. **Settings → Devices & services → Helpers → Create helper → Schedule**, name `Heizplan` (entity
+   `schedule.heizplan`). Drag the comfort blocks per weekday, e.g. Mon–Fri 06:30–08:00 and 16:00–22:30, Sat–Sun
+   08:00–23:00. Outside the blocks the setback temperature applies.
+2. **Settings → Devices & services → Helpers → Create helper → Toggle**, name `Spieleabend`
+   (`input_boolean.spieleabend`), and add it as a tile to the dashboard. On game nights it keeps living room and
+   kitchen at 21 °C and the bathroom at 20 °C past the schedule; it switches itself off at 02:00.
+3. **Automations → Create automation → ⋮ → Edit in YAML**, name `Heizautomatik`:
+
+   ```yaml
+   alias: Heizautomatik
+   description: >-
+     Setzt alle Heizungen nach dem Zeitplan "Heizplan" auf Komfort- oder Absenktemperatur.
+     Schalter "Spieleabend" hält Wohnzimmer und Küche auf 21 °C und das Bad auf 20 °C, bis 02:00 Uhr.
+     Zeiten im Zeitplan ändern, Temperaturen hier.
+   mode: queued
+   triggers:
+     - trigger: state
+       entity_id:
+         - schedule.heizplan
+         - input_boolean.spieleabend
+       to: ~
+     - trigger: homeassistant
+       event: start
+     - trigger: time
+       at: "02:00:00"
+       id: spieleabend_ende
+   actions:
+     - if: "{{ trigger.id == 'spieleabend_ende' }}"
+       then:
+         - action: input_boolean.turn_off
+           target:
+             entity_id: input_boolean.spieleabend
+         - stop: Spieleabend beendet, das Ausschalten löst den Plan erneut aus.
+     - variables:
+         an: "{{ is_state('schedule.heizplan', 'on') }}"
+         spiel: "{{ is_state('input_boolean.spieleabend', 'on') }}"
+     - action: climate.set_temperature
+       target:
+         entity_id:
+           - climate.heizung_wohnzimmer_links
+           - climate.heizung_wohnzimmer_rechts
+       data:
+         temperature: "{{ 21 if an or spiel else 17 }}"
+     - action: climate.set_temperature
+       target:
+         entity_id: climate.heizung_kuche
+       data:
+         temperature: "{{ 21 if spiel else (20 if an else 17) }}"
+     - action: climate.set_temperature
+       target:
+         entity_id: climate.heizung_bad
+       data:
+         temperature: "{{ 22 if an else (20 if spiel else 18) }}"
+   ```
+
+   Behaviour: temperatures are set only when the schedule or the toggle switches and after an HA restart. Manual
+   changes on a TRV or in HA stay until the next switch. **⋮ → Run** applies the current plan immediately.
+4. Test: drag an extra block around the current time, save, watch the TRVs switch; delete only that block afterwards.
+   The battery TRVs can take a few minutes to pick up a new target.
+
+**Second user (e.g. family):** **Settings → People → Add person**, allow login, HA app on their phone. Editing
+schedules needs **administrator** rights (helpers are admin-only); without them they can still change temperatures.
+Remote control needs Tailscale on their phone and an invite to the tailnet (step 7).
 
 ## When switching to fiber
 
@@ -365,6 +440,8 @@ custom DNS (Telekom Speedports usually cannot).
   "Apply" in the AdGuard settings then fails (`listen udp <old IP>:53: bind: cannot assign requested address` in the
   add-on log) and DNS is down for the whole network. Fix: restart the add-on after every IP change.
 - **Zigbee/Thread stick:** connect it via a USB extension cable, otherwise USB 3 interferes with the radio.
+- **State triggers on schedules:** without `to: ~` they also fire when the schedule's attributes change (e.g. after
+  editing it), which resets all thermostats.
 - **Text files in the CONFIG folder** need Unix line endings (LF).
 
 ## License
