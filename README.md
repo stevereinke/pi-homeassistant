@@ -354,9 +354,9 @@ edited with the mouse, so no YAML is needed for everyday changes; per-room tempe
 | All times as YAML in the automation | no       | Every change means editing YAML.                                            |
 | Schedules in the TRVs / Shelly app  | no       | Would fight the HA schedule.                                                |
 
-1. **Settings → Devices & services → Helpers → Create helper → Schedule**, name `Heizplan` (entity
-   `schedule.heizplan`), for the living room. Drag the comfort blocks per weekday, e.g. Mon–Fri 06:00–08:00 and
-   15:30–22:00, Sat–Sun 07:30–22:30. Outside the blocks the setback temperature applies.
+1. **Settings → Devices & services → Helpers → Create helper → Schedule**, name `Heizplan Wohnzimmer` (entity
+   `schedule.heizplan_wohnzimmer`), for the living room. Drag the comfort blocks per weekday, e.g. Mon–Fri
+   06:00–08:00 and 15:30–22:00, Sat–Sun 07:30–22:30. Outside the blocks the setback temperature applies.
    **Preheat:** radiators take about 30–60 min to warm a room and stay warm for a while after closing. So start a
    block about 30 min before you want it warm and end it about 30 min before you leave or go to bed.
 2. Same again, name `Heizplan Bad` (`schedule.heizplan_bad`), only for the times someone showers, e.g. Mon–Fri
