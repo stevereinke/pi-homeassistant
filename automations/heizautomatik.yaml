@@ -1,0 +1,59 @@
+alias: Heizautomatik
+description: >-
+  Setzt alle Heizungen nach den Zeitplänen "Heizplan" (Wohnzimmer) und "Heizplan Bad" auf Komfort- oder
+  Absenktemperatur. Schalter "Spieleabend" hält Wohnzimmer auf 21 °C, Küche auf 22 °C und Bad auf 20 °C,
+  bis 02:00 Uhr. Zeiten in den Zeitplänen ändern, Temperaturen unter "ziele".
+mode: queued
+triggers:
+  - trigger: state
+    entity_id:
+      - schedule.heizplan
+      - schedule.heizplan_bad
+      - input_boolean.spieleabend
+    to: ~
+  - trigger: homeassistant
+    event: start
+  - trigger: time
+    at: "02:00:00"
+    id: spieleabend_ende
+  - trigger: state
+    entity_id: input_boolean.spieleabend
+    to: "on"
+    for: "08:00:00"
+    id: spieleabend_ende
+  - trigger: state
+    entity_id:
+      - climate.heizung_wohnzimmer_links
+      - climate.heizung_wohnzimmer_rechts
+      - climate.heizung_kuche
+      - climate.heizung_bad
+    from: unavailable
+    id: trv_zurueck
+actions:
+  - if: "{{ trigger.id == 'spieleabend_ende' }}"
+    then:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.spieleabend
+      - stop: Spieleabend beendet, das Ausschalten löst den Plan erneut aus.
+  - variables:
+      wohnen: "{{ is_state('schedule.heizplan', 'on') }}"
+      bad: "{{ is_state('schedule.heizplan_bad', 'on') }}"
+      spiel: "{{ is_state('input_boolean.spieleabend', 'on') }}"
+      ziele:
+        climate.heizung_wohnzimmer_links: "{{ 21 if wohnen or spiel else 17 }}"
+        climate.heizung_wohnzimmer_rechts: "{{ 21 if wohnen or spiel else 17 }}"
+        climate.heizung_kuche: "{{ 22 if spiel else 17 }}"
+        climate.heizung_bad: "{{ 22 if bad else (20 if spiel else 18) }}"
+  - repeat:
+      for_each: "{{ ziele | dict2items }}"
+      sequence:
+        # Kommt ein TRV zurück, nur diesen setzen, damit manuelle Änderungen woanders bleiben.
+        - if: "{{ trigger.id != 'trv_zurueck' or trigger.entity_id == repeat.item.key }}"
+          then:
+            - action: climate.set_temperature
+              continue_on_error: true
+              target:
+                entity_id: "{{ repeat.item.key }}"
+              data:
+                temperature: "{{ repeat.item.value }}"
